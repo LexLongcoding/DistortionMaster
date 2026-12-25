@@ -1,6 +1,7 @@
 // Dungeon Master - from the "Death Metal" simulator schematic. The drawing runs from +4.5 and -4.5 V with ground in the
 // middle; here -4.5 V is "0" and the middle is "Vm", which is the same circuit. It has no drive control: the gain is fixed, flat out.
-// The drawing does not name the op-amps or the input JFET; they are taken as 4558s and a 2N5457.
+// The drawing does not name the op-amps or the input JFET. A clone parts list gives them: IC1-2 4558, Q1 2N5457 (or J201),
+// Q2-Q7 2N5088 (or 2N5089), D2-D3 1N4148. Its D1 (1N5817 / 1N4001) is supply protection and is not simulated.
 #pragma once
 #include "../Pedal.h"
 inline void buildDungeonMaster(Board& b) {

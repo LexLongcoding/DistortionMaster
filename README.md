@@ -35,7 +35,7 @@ The **[User Manual (PDF)](docs/DistortionMaster-User-Manual.pdf)** covers instal
 - Bat and Spirit Distortion: turning Filter up makes the sound darker, as drawn.
 - Spirit Distortion: the schematic offers a toggle or a four-way rotary for clipping; this uses the rotary.
 - Uno Distortion: the op-amp is not named on the drawing. It is taken as the M5223AL.
-- Dungeon Master: the op-amps and input JFET are not named. They are taken as 4558s and a 2N5457. Its three EQ pots are audio taper as drawn, so flat is at about 8.5.
+- Dungeon Master: the drawing does not name the op-amps or the input JFET. They follow a clone parts list: two 4558s, a 2N5457 and six 2N5088s. Its three EQ pots are audio taper as drawn, so flat is at about 8.5.
 
 ## Adding a pedal
 
