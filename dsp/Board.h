@@ -3,7 +3,8 @@
 // An op-amp output is a stiff voltage source: nothing after it can load what comes before it. Cutting the
 // board at those points is therefore exact, and several small Newton solves are much cheaper than one large one.
 // (test/validate_spice.py runs the uncut pedal in ngspice to confirm it.) Inside a section everything is solved together.
-// Name the last node of a section "out" and the first node of the next one "in".
+// A section may also end where the next one starts with a linear network, if a copy of that network is added as its load
+// (Circuit::copiesLoad; see SpiritDistortion.h). Name the last node of a section "out" and the first node of the next one "in".
 #pragma once
 #include "Circuit.h"
 class Board {

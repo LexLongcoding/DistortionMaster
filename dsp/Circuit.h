@@ -11,10 +11,24 @@
 #pragma once
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <cstdio>
 #include <cstring>
 #include <string>
 #include <vector>
+
+// exp() written out, because the Windows compiler's own is several times slower and this is called millions of times a second.
+// Relative error below 1e-11.
+static inline double fastExp(double x) {
+    if (x < -700) return 0; if (x > 80) x = 80;
+    const double k = x * 1.4426950408889634; const int n = (int)(k < 0 ? k - .5 : k + .5); const double r = x - n * .6931471805599453;
+    const double p = 1 + r * (1 + r * (1. / 2 + r * (1. / 6 + r * (1. / 24 + r * (1. / 120 + r * (1. / 720 + r * (1. / 5040 + r * (1. / 40320 + r * (1. / 362880)))))))));
+    const int64_t bits = (int64_t)(n + 1023) << 52; double two; std::memcpy(&two, &bits, sizeof two); return p * two;
+}
+static inline double fastTanh(double x) {
+    if (std::fabs(x) < .05) { const double q = x * x; return x * (1 - q * (1. / 3 - q * (2. / 15 - q * 17. / 315))); }
+    if (x > 20) return 1; if (x < -20) return -1; const double e = fastExp(2 * x); return (e - 1) / (e + 1);
+}
 
 struct DiodeModel { const char* name; double Is, N; };
 struct OpAmpModel { const char* name; double gbw, a0, dropHigh, dropLow, slew = 0; };   // drops: how far the output stays from each rail. slew: volts per second, 0 = not modelled
@@ -95,6 +109,7 @@ public:
         nn = (int)names.size(); ns = (int)cap.size(); np = (int)port.size();
         nu = nn + 1 + (int)vsrc.size() + (int)oa.size();
         if (nu > MaxUnknowns || ns > MaxStates || np > MaxPorts) { std::fprintf(stderr, "Circuit too large: %d unknowns, %d capacitors, %d nonlinear ports\n", nu, ns, np); return ok = false; }
+        for (Port& p : port) { if (p.If) p.cf = critical(p.af, p.If); if (p.Ir) p.cr = critical(p.ar, p.Ir); if (p.bm) p.cf = critical(Vt, p.bm->Is); }
         return ok = true;
     }
     // Sample rate and all control positions. Solves the bias point, so it starts silent and settled.
@@ -134,13 +149,16 @@ public:
 
     // ---------------------------------------------------------------- inspection (tests, documentation)
     int  numStates() const { return ns; }  int numPorts() const { return np; }  int numUnknowns() const { return nu; }
+    bool currentSteps = false;                            // solver hint for circuits where rectifier diodes hand over to each other: steadier there, not elsewhere
+    bool copiesLoad = false;                              // this section's input parts are already in the one before it, as its load
     int  worstIterations = 0;  long misses = 0, total = 0;
     double potOhms(size_t k) const { return 1 / conduct(res[k]); }
     // The same circuit as an ngspice deck, so an independent simulator can check this one.
     // `stage` numbers the nodes and parts of one board section; its input is the output of the section before.
     std::string spice(int stage = 0) const {
         std::string t; char b[512]; auto pre = [&](int q) { return "n" + std::to_string(q) + "_"; };
-        auto n = [&](int k) { return k < 0 ? std::string("0") : k == nIn ? (stage ? pre(stage - 1) + "out" : std::string("n_in")) : pre(stage) + names[k]; };
+        auto n = [&](int k) { return k < 0 ? std::string("0") : k == nIn && !copiesLoad ? (stage ? pre(stage - 1) + "out" : std::string("n_in")) : pre(stage) + names[k]; };
+        if (copiesLoad) t += "EIN" + std::to_string(stage) + " " + pre(stage) + "in 0 " + pre(stage - 1) + "out 0 1\n";
         auto put = [&](const char* f, auto... a) { std::snprintf(b, sizeof b, f, a...); t += b; };
         const size_t B = stage * 1000;                                       // part numbers
         for (size_t k = 0; k < res.size(); k++) put("R%zu %s %s %.9g\n", B + k, n(res[k].a).c_str(), n(res[k].b).c_str(), 1 / conduct(res[k]));
@@ -174,7 +192,7 @@ private:
     struct Cap { int a, b; double c, memory; int slot; };                    // memory 1 = trapezoidal
     struct Src { int a; double v; };
     struct Amp { int p, m, x, o; double gm; };
-    struct Port { enum Kind { Diode, Clamp, JfetGS, BjtBE, Slew, Second } kind = Diode; int a = -1, b = -1; double If = 0, af = 1, Ir = 0, ar = 1, hi = 0, lo = 0;
+    struct Port { enum Kind { Diode, Clamp, JfetGS, BjtBE, Slew, Second } kind = Diode; int a = -1, b = -1; double If = 0, af = 1, Ir = 0, ar = 1, hi = 0, lo = 0, cf = 0, cr = 0;
                   int nf = 0, nr = 0, slot = -1, pos = 0, of = 1; const JfetModel* jm = nullptr; const BjtModel* bm = nullptr; };
 
     std::vector<std::string> names; std::vector<Res> res; std::vector<Cap> cap; std::vector<Src> vsrc, isrc; std::vector<Amp> oa; std::vector<Port> port;
@@ -234,11 +252,17 @@ private:
         }
     }
 
-    static double limit(double from, double to, double a, double crit) {     // classic SPICE junction step limiting
+    double limit(double from, double to, double a, double crit) const { return currentSteps && !biasing ? limitCurrent(from, to, a, crit) : limitVoltage(from, to, a, crit); }
+    static double limitVoltage(double from, double to, double a, double crit) {     // classic SPICE junction step limiting
         if (to > crit && std::fabs(to - from) > 2 * a) { if (from > 0) { const double q = 1 + (to - from) / a; return q > 0 ? from + a * std::log(q) : crit; } return a * std::log(to / a); }
         return to;
     }
-    static double expo(double q) { return std::exp(std::min(q, 80.0)); }
+    static double limitCurrent(double from, double to, double a, double crit) {     // step in current rather than voltage while a junction conducts
+        const double dv = to - from;
+        if (from > crit) { const double q = 1 + dv / a; return std::fabs(dv) < .25 * a ? to : q > .02 ? from + a * std::log(q) : std::max(to, std::min(crit, from - 4 * a)); }
+        return to > crit ? crit + a * std::log(1 + (to - crit) / a) : to;
+    }
+    static double expo(double q) { return fastExp(q); }
 
     // Newton solve for the voltages across, and currents through, every nonlinear part.
     inline void solve(double in, int maxIter) {
@@ -266,7 +290,7 @@ private:
                     const double f = m.Is * expo(v[j] / Vt), r = off ? 0 : m.Is * expo(v[j + 1] / Vt), ff = f - m.Is, rr = r - m.Is;
                     i[j] = ff / m.bf + ff - rr; i[j + 1] = rr / m.br - ff + rr; g[j] = f / Vt * (1 + 1 / m.bf) + 1e-13; cr[j] = off ? 0 : -r / Vt; g[j + 1] = off ? 0 : r / Vt * (1 + 1 / m.br) + 1e-13; cr[j + 1] = -f / Vt; j++; break; }
                 case Port::Slew: { if (biasing) { i[j] = 0; g[j] = 1e-14; cr[j] = 0; i[j + 1] = q.hi * v[j]; g[j + 1] = 0; cr[j + 1] = q.hi; j++; break; }     // at rest it is inside its linear range
-                    const double t = std::tanh(v[j] * q.hi / q.lo); i[j] = 0; g[j] = 1e-14; cr[j] = 0; i[j + 1] = q.lo * t; g[j + 1] = 0; cr[j + 1] = q.hi * (1 - t * t); j++; break; }
+                    const double t = fastTanh(v[j] * q.hi / q.lo); i[j] = 0; g[j] = 1e-14; cr[j] = 0; i[j + 1] = q.lo * t; g[j + 1] = 0; cr[j + 1] = q.hi * (1 - t * t); j++; break; }
                 case Port::Second: g[j] = 0; break; }
             }
             // residual, and the Jacobian over the parts that are actually conducting
@@ -279,24 +303,27 @@ private:
                 if (o >= 0) { const double go = cr[o]; const double* ko = K[o]; for (int m = 0; m < np; m++) G[a][m] = kj[m] * gj + ko[m] * go; }
                 else for (int m = 0; m < np; m++) G[a][m] = kj[m] * gj; }
             for (int a = 0; a < na; a++) { for (int b = 0; b < na; b++) J[a][b] = (a == b ? 1 : 0) - G[b][act[a]]; J[a][na] = r[act[a]]; }
+            double inv[MaxPorts];
             for (int c = 0; c < na; c++) { int b = c; for (int q = c + 1; q < na; q++) if (std::fabs(J[q][c]) > std::fabs(J[b][c])) b = q;
                 if (b != c) for (int k = c; k <= na; k++) std::swap(J[b][k], J[c][k]);
-                for (int q = c + 1; q < na; q++) { const double f = J[q][c] / J[c][c]; if (f != 0) for (int k = c; k <= na; k++) J[q][k] -= f * J[c][k]; } }
+                const double* pv = J[c]; const double iv = inv[c] = 1 / pv[c];
+                for (int q = c + 1; q < na; q++) { double* jq = J[q]; const double f = jq[c] * iv; if (f != 0) for (int k = c; k <= na; k++) jq[k] -= f * pv[k]; } }
             double d[MaxPorts] = {};
-            for (int c = na - 1; c >= 0; c--) { double q = J[c][na]; for (int k = c + 1; k < na; k++) q -= J[c][k] * d[act[k]]; d[act[c]] = q / J[c][c]; }
+            for (int c = na - 1; c >= 0; c--) { double q = J[c][na]; for (int k = c + 1; k < na; k++) q -= J[c][k] * d[act[k]]; d[act[c]] = q * inv[c]; }
             for (int m = 0; m < np; m++) if (g[m] == 0) { double q = r[m]; for (int a = 0; a < na; a++) q += G[a][m] * d[act[a]]; d[m] = q; }
 
             if (it > 11 && !biasing) { const double k = it > 24 ? .25 : .5; for (int j = 0; j < np; j++) d[j] *= k; }      // hopping between two regions of a transistor: take shorter steps
             double err = 0; bool limited = false;
             for (int j = 0; j < np; j++) { const Port& q = port[j]; double t = v[j] + d[j]; const double want = t;
                 switch (q.kind) {
-                case Port::Diode: if (g[j] == 0) break; if (t > 0 && q.If) t = limit(v[j], t, q.af, critical(q.af, q.If)); else if (t < 0 && q.Ir) t = -limit(-v[j], -t, q.ar, critical(q.ar, q.Ir)); break;
+                case Port::Diode: if (g[j] == 0) break; if (t > 0 && q.If) t = limit(v[j], t, q.af, q.cf); else if (t < 0 && q.Ir) t = -limit(-v[j], -t, q.ar, q.cr); break;
                 case Port::Clamp: if (t > q.hi) t = v[j] < q.hi ? std::min(t, q.hi + 2 * ClampV) : std::min(t, v[j] + 2 * ClampV); else if (t < q.lo) t = v[j] > q.lo ? std::max(t, q.lo - 2 * ClampV) : std::max(t, v[j] - 2 * ClampV); break;
                 case Port::JfetGS: t = q.jm->mos ? std::min(std::max(t, v[j] - 1), v[j] + 1) : limit(v[j], t, Vt, .5); break;
                 case Port::Slew: if (!biasing && t * v[j] < 0 && std::fabs(d[j]) > q.lo / q.hi) t = 0; break;                  // tanh is steepest at zero, so never jump across it
-                case Port::BjtBE: t = limit(v[j], t, Vt, critical(Vt, q.bm->Is)); break;
-                case Port::Second: if (port[j - 1].kind == Port::BjtBE) t = limit(v[j], t, Vt, critical(Vt, port[j - 1].bm->Is)); break; }
-                if (t != want) limited = true; err = std::max(err, std::fabs(t - v[j])); d[j] = t - v[j]; v[j] = t; }
+                case Port::BjtBE: t = limit(v[j], t, Vt, q.cf); break;
+                case Port::Second: if (port[j - 1].kind == Port::BjtBE) t = limit(v[j], t, Vt, port[j - 1].cf); break; }
+                if (t != want) limited = true; { const bool blocked = (q.kind == Port::Diode && !q.Ir && t < -.15 && v[j] < -.15) || (q.kind == Port::Second && port[j - 1].kind == Port::BjtBE && t < -.4 && v[j] < -.4) || (q.kind == Port::Second && port[j - 1].kind == Port::Slew);
+                if (!blocked) err = std::max(err, std::fabs(t - v[j])); } d[j] = t - v[j]; v[j] = t; }
             // carry the last step into the currents, so they match the final voltages to second order
             if ((err < (biasing ? 1e-9 : it > 11 ? 5e-5 : 2e-4) && !limited) || it + 1 >= maxIter) {
                 for (int j = 0; j < np; j++) { double q = g[j] * d[j]; const Port::Kind k = port[j].kind;

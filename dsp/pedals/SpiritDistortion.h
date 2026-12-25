@@ -5,7 +5,12 @@
 #include "../Pedal.h"
 inline void buildSpiritDistortion(Board& b) {
     using namespace parts;
+    auto filter = [](Circuit& c, const char* from) {
+        c.R("V+", "Vb", 10e3); c.R("Vb", "0", 10e3); c.C("Vb", "0", 10e-6);                                 // R18 R19 C12
+        c.C(from, "a", 22e-9); c.R("a", "Vb", 1e6); c.R("a", "p3", 1e3); c.C("p3", "0", 1e-9);              // C8 R16 R17 C10
+    };
     {   Circuit& c = b.stage(); c.V("V+", 8.75);                                                            // 9 V less the 1N5817 (D100)
+        c.currentSteps = true;
         // Input buffer
         c.R("in", "0", 1e6); c.C("in", "0", 100e-12); c.R("in", "r2", 1e3); c.C("r2", "g1", 100e-9); c.R("g1", "0", 1e6);   // R1 C1 R2 C2 R3
         c.njf("V+", "g1", "buf", PF5102); c.R("buf", "0", 10e3);                                            // Q1 R4
@@ -18,10 +23,13 @@ inline void buildSpiritDistortion(Board& b) {
         c.diodes("a1", "b4", DGe, 1, 0); c.diodes("a2", "b4", DGe, 1, 0);                                   // D1 D2
         c.npn("V+", "b4", "e4", Q2N5089); c.R("e4", "0", 10e3);                                             // Q4 R15
         c.C("buf", "oct1", 1e-6); c.C("e4", "oct3", 1e-6); c.pot("oct1", "octw", "oct3", 50e3, Taper::Lin, Knob4);  // C6 C7 OCTAVE
-        c.contact("octw", "sel", Switch1, true); c.contact("oct1", "sel", Switch1, false);                  // octave footswitch
-        // Distortion
-        c.R("V+", "Vb", 10e3); c.R("Vb", "0", 10e3); c.C("Vb", "0", 10e-6);                                 // R18 R19 C12
-        c.C("sel", "a", 22e-9); c.R("a", "Vb", 1e6); c.R("a", "p3", 1e3); c.C("p3", "0", 1e-9);             // C8 R16 R17 C10
+        c.contact("octw", "out", Switch1, true); c.contact("oct1", "out", Switch1, false);                  // octave footswitch
+        filter(c, "out");                                                                                   // as a load: see below
+    }
+    {   // Distortion. Its input network is linear and the op-amp draws no current, so the section above can carry a copy of that
+        // network as its load and this one can take the resulting voltage as its input. The split is exact, and halves the work.
+        Circuit& c = b.stage(); c.V("V+", 8.75); c.copiesLoad = true;
+        filter(c, "in");
         c.opamp("p3", "p2", "out", LM308, 8.75);                                                            // IC1 C15
         c.pot("out", "p2", "p2", 100e3, Taper::Log, Drive); c.C("p2", "out", 100e-12);                      // DISTORTION C14
         c.R("p2", "g20", 560); c.C("g20", "0", 4.7e-6); c.R("p2", "g21", 47); c.C("g21", "0", 2.2e-6);      // R20 C9 R21 C13

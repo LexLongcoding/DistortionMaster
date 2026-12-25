@@ -9,7 +9,7 @@ struct Channel {
     std::vector<Board> bank;                                // every pedal, built in advance so switching never allocates
     int cur = 0, old = -1; double fade = 1;
     HalfBand<8> u1{.04}, d1{.04}; HalfBand<3> u2{.25}, d2{.25};
-    double fs = 48000, x[NumSlots] = {}, wet = 1; int os = 4, count = 0;
+    double fs = 48000, x[NumSlots] = {}, wet = 1; int os = 4, count = 0; bool asleep = false;
 
     Channel() { bank.resize(kNumPedals); for (int k = 0; k < kNumPedals; k++) { buildPedal(k, bank[k]); bank[k].finish(); } }
 
@@ -23,7 +23,7 @@ struct Channel {
         cur = pedalIndex(p[pModel]); old = -1; fade = 1; bank[cur].reset(fs * os, x);
     }
     void follow(const Channel& o) {
-        cur = o.cur; old = o.old; fade = o.fade; u1 = o.u1; d1 = o.d1; u2 = o.u2; d2 = o.d2; fs = o.fs; std::memcpy(x, o.x, sizeof x); wet = o.wet; os = o.os; count = o.count;
+        cur = o.cur; old = o.old; fade = o.fade; u1 = o.u1; d1 = o.d1; u2 = o.u2; d2 = o.d2; fs = o.fs; std::memcpy(x, o.x, sizeof x); wet = o.wet; asleep = o.asleep; os = o.os; count = o.count;
         bank[cur].copyRunning(o.bank[cur]); if (old >= 0) bank[old].copyRunning(o.bank[old]);
     }
     inline double pedal(double v) {
@@ -33,6 +33,8 @@ struct Channel {
         return y;
     }
     void run(const float* in, float* out, int n, const float* p) {
+        if (p[pBypass] > .5f && wet == 0) { for (int i = 0; i < n; i++) out[i] = std::fabs(in[i]) < 100 ? in[i] : 0; asleep = true; return; }     // bypassed: nothing to simulate
+        if (asleep) { prepare(fs, p); wet = 0; asleep = false; }        // switched back on: start settled, then fade in
         const int want = pedalIndex(p[pModel]);
         if (want != cur && old < 0) { old = cur; cur = want; fade = 0; bank[cur].reset(fs * os, x); }
         const double tWet = p[pBypass] > .5f ? 0 : 1;

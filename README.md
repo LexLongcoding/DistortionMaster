@@ -23,10 +23,10 @@ The **[User Manual (PDF)](docs/DistortionMaster-User-Manual.pdf)** covers instal
 ## How it works
 
 - **Part by part.** `dsp/Circuit.h` reads a netlist (parts and node names) and solves it with nodal analysis, trapezoidal capacitors and a Newton solver for diodes, transistors and op-amps. Stages load each other and pots interact as they do on the board.
-- **Cut only where it is exact.** `dsp/Board.h` splits a pedal at op-amp outputs, which nothing downstream can load. Large circuits run several times faster that way.
+- **Cut only where it is exact.** `dsp/Board.h` splits a pedal at op-amp outputs, which nothing downstream can load (and once, in Spirit Distortion, at a linear network that both sides carry a copy of). Large circuits run several times faster that way.
 - **Checked against ngspice.** `test/validate_spice.py` runs every complete, uncut pedal in both simulators over 34 settings. The difference is typically -50 dB (0.3 %) or lower; the largest is -30 dB, on the edges of a fully clipped 3 kHz wave.
 - **Low latency.** 0 samples reported. The 4x oversampling filters delay the signal by about 0.08 ms at 48 kHz.
-- **CPU.** Bat and Super Distortion are light. Spirit Distortion is a 50-node circuit with 20 nonlinear junctions and costs roughly three to four times as much.
+- **CPU.** Bat and Super Distortion are light. Spirit Distortion, the largest circuit, costs roughly two to three times as much. A bypassed pedal is not simulated at all.
 
 1.0 at the plugin input is treated as 1 volt at the guitar jack. The pedals are level-matched with the knobs at noon.
 

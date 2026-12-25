@@ -1,4 +1,9 @@
-**Distortion Master 1.0.1** shortens the ribbon in the coat of arms. The sound is the same as 1.0.0.
+**Distortion Master 1.0.2** fixes CPU overloads on Spirit Distortion, heard as sputtering, mostly with the octave on.
+
+- Spirit Distortion uses much less CPU, and hard picking no longer causes large load spikes
+- All pedals run faster on Windows
+- A bypassed pedal now uses almost no CPU
+- The sound of all six pedals is unchanged
 
 Six classic distortion pedals in one plugin, each simulated from its schematic.
 
