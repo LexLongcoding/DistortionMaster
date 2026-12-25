@@ -10,7 +10,7 @@ protected:
     const char* getDescription() const override { return "Classic distortion pedals simulated from their circuits."; }
     const char* getMaker() const override { return "LexLongcoding"; }
     const char* getLicense() const override { return "MIT"; }
-    uint32_t getVersion() const override { return d_version(1, 0, 0); }
+    uint32_t getVersion() const override { return d_version(1, 0, 1); }
     void initAudioPort(bool input, uint32_t i, AudioPort& port) override { port.groupId = kPortGroupStereo; Plugin::initAudioPort(input, i, port); }
     void initParameter(uint32_t i, Parameter& q) override {
         if (i == pBypass) { q.initDesignation(kParameterDesignationBypass); return; }

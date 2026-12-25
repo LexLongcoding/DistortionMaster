@@ -1,4 +1,4 @@
-DISTORTION MASTER  v1.0.0   Six distortion pedals, simulated from their circuits
+DISTORTION MASTER  v1.0.1   Six distortion pedals, simulated from their circuits
 
 INSTALL
   Windows:  copy the whole DistortionMaster.vst3 folder to  C:\Program Files\Common Files\VST3

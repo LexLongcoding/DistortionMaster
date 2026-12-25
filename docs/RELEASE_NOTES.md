@@ -1,4 +1,6 @@
-**Distortion Master 1.0.0** is the first release: six classic distortion pedals in one plugin, each simulated from its schematic.
+**Distortion Master 1.0.1** shortens the ribbon in the coat of arms. The sound is the same as 1.0.0.
+
+Six classic distortion pedals in one plugin, each simulated from its schematic.
 
 - Bat, Spirit Distortion, Blast Furnace, Super Distortion, Uno Distortion and Dungeon Master
 - The panel shows each pedal's own controls, including an octave, a boost and a four-way clipping switch on Spirit Distortion

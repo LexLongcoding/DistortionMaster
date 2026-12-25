@@ -70,7 +70,7 @@ add('</g></g>')
 add('</g>')
 # ---- ribbon and motto
 for f in ("", 'transform="translate(1000,0) scale(-1,1)"'):
-    add(f'<g {f}><path d="M262,842 C150,806 20,806 -110,846 L-60,884 L-124,934 C20,900 160,900 286,924Z" fill="#6d0a0d" stroke="{INK}" stroke-width="6" stroke-linejoin="round"/><path d="M262,842 L286,924 L318,890Z" fill="#2c0304" stroke="{INK}" stroke-width="5" stroke-linejoin="round"/></g>')
+    add(f'<g {f}><path d="M262,842 C205,824 142,818 76,824 L118,864 L68,911 C142,904 214,909 286,924Z" fill="#6d0a0d" stroke="{INK}" stroke-width="6" stroke-linejoin="round"/><path d="M262,842 L286,924 L318,890Z" fill="#2c0304" stroke="{INK}" stroke-width="5" stroke-linejoin="round"/></g>')
 add(f'<path d="M252,824 C400,888 600,888 748,824 L738,904 C600,966 400,966 262,904Z" fill="url(#ribbon)" stroke="{INK}" stroke-width="6" stroke-linejoin="round"/><path d="M264,838 C400,898 600,898 736,838" fill="none" stroke="#ff9d86" stroke-opacity=".6" stroke-width="2.5"/>')
 from fontTools.ttLib import TTFont                             # the motto is stored as outlines, so any SVG viewer shows it
 from fontTools.pens.svgPathPen import SVGPathPen
