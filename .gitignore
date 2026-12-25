@@ -1,0 +1,6 @@
+/bin/
+/build/
+/dpf/build/
+*.d
+*.o
+__pycache__/

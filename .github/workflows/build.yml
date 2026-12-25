@@ -1,0 +1,174 @@
+name: Build & Release
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    name: Build Windows
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build for Windows
+        run: |
+          sudo apt-get update && sudo apt-get install -y g++-mingw-w64-x86-64-posix
+          P=x86_64-w64-mingw32
+          make -j4 WINDOWS=true CC=$P-gcc-posix CXX=$P-g++-posix AR=$P-ar
+      - name: Package
+        run: |
+          D="DistortionMaster-Windows"; mkdir -p "$D/licenses"
+          cp -R bin/DistortionMaster.vst3 "$D/"
+          cp README.txt docs/DistortionMaster-User-Manual.pdf "$D/"
+          cp LICENSE "$D/LICENSE.txt"; cp dpf/LICENSE "$D/licenses/DPF.txt"; cp dpf/dgl/src/pugl-upstream/COPYING "$D/licenses/pugl.txt"; cp assets/*OFL.txt "$D/licenses/"; cp dpf/dgl/src/nanovg/LICENSE.txt "$D/licenses/NanoVG.txt"
+          zip -qry "$D.zip" "$D"; unzip -l "$D.zip"
+      - uses: actions/upload-artifact@v4
+        with: { name: "DistortionMaster-Windows", path: "DistortionMaster-Windows.zip" }
+
+  validate-windows:
+    name: Validate Windows
+    needs: build-windows
+    runs-on: windows-latest
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: "DistortionMaster-Windows" }
+      - name: pluginval
+        timeout-minutes: 10
+        run: |
+          curl -sSfLO "https://github.com/Tracktion/pluginval/releases/latest/download/pluginval_Windows.zip"
+          if [ "$RUNNER_OS" = Windows ]; then 7z x -y pluginval_Windows.zip >/dev/null; 7z x -y DistortionMaster-Windows.zip >/dev/null; else unzip -q "pluginval_Windows.zip"; unzip -q "DistortionMaster-Windows.zip"; fi
+          V="$PWD/DistortionMaster-Windows/DistortionMaster.vst3"
+          case "$RUNNER_OS" in
+            Windows) ./pluginval.exe --strictness-level 8 --validate-in-process --validate "$(cygpath -w "$V")" ;;
+            macOS) pluginval.app/Contents/MacOS/pluginval --strictness-level 8 --validate-in-process --validate "$V" ;;
+            Linux) sudo apt-get update && sudo apt-get install -y xvfb libgl1 libegl1 libasound2t64 libcurl4 libfreetype6 libgl1-mesa-dri && xvfb-run -a ./pluginval --strictness-level 8 --validate-in-process --validate "$V" ;;
+          esac
+
+  build-linux:
+    name: Build Linux
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build for Linux
+        run: |
+          sudo apt-get update && sudo apt-get install -y libgl-dev libx11-dev libxext-dev libxrandr-dev libxcursor-dev
+          make -j4
+      - name: Engine tests
+        run: |
+          c++ -std=c++17 -O3 -ffast-math -fno-finite-math-only -w -o /tmp/engine test/engine.cpp
+          c++ -std=c++17 -O3 -ffast-math -fno-finite-math-only -w -o /tmp/check test/check.cpp
+          /tmp/engine stress && /tmp/engine latency
+      - name: Package
+        run: |
+          D="DistortionMaster-Linux"; mkdir -p "$D/licenses"
+          cp -R bin/DistortionMaster.vst3 "$D/"
+          cp README.txt docs/DistortionMaster-User-Manual.pdf "$D/"
+          cp LICENSE "$D/LICENSE.txt"; cp dpf/LICENSE "$D/licenses/DPF.txt"; cp dpf/dgl/src/pugl-upstream/COPYING "$D/licenses/pugl.txt"; cp assets/*OFL.txt "$D/licenses/"; cp dpf/dgl/src/nanovg/LICENSE.txt "$D/licenses/NanoVG.txt"
+          zip -qry "$D.zip" "$D"; unzip -l "$D.zip"
+      - uses: actions/upload-artifact@v4
+        with: { name: "DistortionMaster-Linux", path: "DistortionMaster-Linux.zip" }
+
+  validate-linux:
+    name: Validate Linux
+    needs: build-linux
+    runs-on: ubuntu-24.04
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: "DistortionMaster-Linux" }
+      - name: pluginval
+        timeout-minutes: 10
+        run: |
+          curl -sSfLO "https://github.com/Tracktion/pluginval/releases/latest/download/pluginval_Linux.zip"
+          if [ "$RUNNER_OS" = Windows ]; then 7z x -y pluginval_Windows.zip >/dev/null; 7z x -y DistortionMaster-Windows.zip >/dev/null; else unzip -q "pluginval_Linux.zip"; unzip -q "DistortionMaster-Linux.zip"; fi
+          V="$PWD/DistortionMaster-Linux/DistortionMaster.vst3"
+          case "$RUNNER_OS" in
+            Windows) ./pluginval.exe --strictness-level 8 --validate-in-process --validate "$(cygpath -w "$V")" ;;
+            macOS) pluginval.app/Contents/MacOS/pluginval --strictness-level 8 --validate-in-process --validate "$V" ;;
+            Linux) sudo apt-get update && sudo apt-get install -y xvfb libgl1 libegl1 libasound2t64 libcurl4 libfreetype6 libgl1-mesa-dri && xvfb-run -a ./pluginval --strictness-level 8 --validate-in-process --validate "$V" ;;
+          esac
+
+  build-macos:
+    name: Build macOS
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build for macOS
+        run: |
+          make -j4 MACOS_UNIVERSAL=true
+          for f in bin/DistortionMaster.vst3/Contents/MacOS/DistortionMaster; do lipo -info "$f"; lipo "$f" -verify_arch x86_64 arm64; done
+          codesign --force --deep -s - bin/DistortionMaster.vst3
+      - name: Engine tests
+        run: |
+          c++ -std=c++17 -O3 -ffast-math -fno-finite-math-only -w -o /tmp/engine test/engine.cpp
+          c++ -std=c++17 -O3 -ffast-math -fno-finite-math-only -w -o /tmp/check test/check.cpp
+          /tmp/engine stress && /tmp/engine latency
+      - name: Package
+        run: |
+          D="DistortionMaster-macOS"; mkdir -p "$D/licenses"
+          cp -R bin/DistortionMaster.vst3 "$D/"
+          cp README.txt docs/DistortionMaster-User-Manual.pdf "$D/"
+          cp LICENSE "$D/LICENSE.txt"; cp dpf/LICENSE "$D/licenses/DPF.txt"; cp dpf/dgl/src/pugl-upstream/COPYING "$D/licenses/pugl.txt"; cp assets/*OFL.txt "$D/licenses/"; cp dpf/dgl/src/nanovg/LICENSE.txt "$D/licenses/NanoVG.txt"
+          zip -qry "$D.zip" "$D"; unzip -l "$D.zip"
+      - uses: actions/upload-artifact@v4
+        with: { name: "DistortionMaster-macOS", path: "DistortionMaster-macOS.zip" }
+
+  validate-macos:
+    name: Validate macOS
+    needs: build-macos
+    runs-on: macos-15-intel
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: "DistortionMaster-macOS" }
+      - name: pluginval
+        timeout-minutes: 10
+        run: |
+          curl -sSfLO "https://github.com/Tracktion/pluginval/releases/latest/download/pluginval_macOS.zip"
+          if [ "$RUNNER_OS" = Windows ]; then 7z x -y pluginval_Windows.zip >/dev/null; 7z x -y DistortionMaster-Windows.zip >/dev/null; else unzip -q "pluginval_macOS.zip"; unzip -q "DistortionMaster-macOS.zip"; fi
+          V="$PWD/DistortionMaster-macOS/DistortionMaster.vst3"
+          case "$RUNNER_OS" in
+            Windows) ./pluginval.exe --strictness-level 8 --validate-in-process --validate "$(cygpath -w "$V")" ;;
+            macOS) pluginval.app/Contents/MacOS/pluginval --strictness-level 8 --validate-in-process --validate "$V" ;;
+            Linux) sudo apt-get update && sudo apt-get install -y xvfb libgl1 libegl1 libasound2t64 libcurl4 libfreetype6 libgl1-mesa-dri && xvfb-run -a ./pluginval --strictness-level 8 --validate-in-process --validate "$V" ;;
+          esac
+
+  release:
+    name: Publish release
+    needs: [ validate-windows, validate-linux ]
+    # Pushing main with a VERSION that has no release yet tags the commit and publishes it.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with: { path: dist, merge-multiple: true, pattern: "DistortionMaster-[WL]*" }
+      - run: |
+          TAG="v$(head -n1 VERSION | tr -d '[:space:]')"
+          if gh release view "$TAG" >/dev/null 2>&1; then echo "$TAG is already published."; exit 0; fi
+          gh release create "$TAG" dist/*.zip docs/DistortionMaster-User-Manual.pdf --target "$GITHUB_SHA" --title "DistortionMaster $TAG" --notes-file docs/RELEASE_NOTES.md --latest
+
+  release-macos:
+    name: Add macOS to the release
+    # Mac runners can queue for a long time, so the Mac build joins the release when it is ready.
+    needs: [ release, validate-macos ]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with: { name: DistortionMaster-macOS }
+      - run: |
+          TAG="v$(head -n1 VERSION | tr -d '[:space:]')"
+          if gh release view "$TAG" --json assets --jq '.assets[].name' | grep -qx DistortionMaster-macOS.zip; then echo "Already attached."; exit 0; fi
+          gh release upload "$TAG" DistortionMaster-macOS.zip
