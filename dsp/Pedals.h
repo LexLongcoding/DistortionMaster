@@ -8,8 +8,9 @@
 #include "pedals/SuperDistortion.h"
 #include "pedals/UnoDistortion.h"
 #include "pedals/DungeonMaster.h"
+#include "pedals/Shadow.h"
 
-inline const PedalDef* const kPedals[] = { &Bat, &SpiritDistortion, &BlastFurnace, &SuperDistortion, &UnoDistortion, &DungeonMaster };
+inline const PedalDef* const kPedals[] = { &Bat, &SpiritDistortion, &BlastFurnace, &SuperDistortion, &UnoDistortion, &DungeonMaster, &Shadow };
 constexpr int kNumPedals = (int)(sizeof kPedals / sizeof *kPedals);
 constexpr int kMaxPedals = 32;                              // size of the host's model parameter; leaves room without shifting automation
 static_assert(kNumPedals <= kMaxPedals, "raise kMaxPedals");
