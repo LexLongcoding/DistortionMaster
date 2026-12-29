@@ -1,6 +1,6 @@
 # Distortion Master
 
-Six classic distortion pedals in one, each simulated from its schematic. Pick a pedal from the drop-down and the panel shows that pedal's own controls. VST3 plugin, made to sit in front of an amp simulator such as [Teal](https://github.com/LexLongcoding/TealAmp). The heavier sibling of [Drive Tiger](https://github.com/LexLongcoding/DriveTiger).
+Seven distortion pedals in one, six classics and one original, each simulated from its schematic. Pick a pedal from the drop-down and the panel shows that pedal's own controls. VST3 plugin, made to sit in front of an amp simulator such as [Teal](https://github.com/LexLongcoding/TealAmp). The heavier sibling of [Drive Tiger](https://github.com/LexLongcoding/DriveTiger).
 
 ![Distortion Master](docs/img/spirit-distortion.jpg)
 
@@ -19,12 +19,13 @@ The **[User Manual (PDF)](docs/DistortionMaster-User-Manual.pdf)** covers instal
 | Super Distortion | Drive, Tone, Volume | JRC4558D, 1N914 pair |
 | Uno Distortion | Tone, Level, Distortion | 2SC2240 booster, M5223AL, 1N4148 pair |
 | Dungeon Master | Guts, Pain, Scream, R.I.P. | Fixed gain, 1N4148 pair, 2N5088 gyrators |
+| Shadow | Gain, Voice, Tone, Volume, Dark and Compress footswitches | LM301 x2, red LED and 1N4148s in the feedback loops, 2N5088 |
 
 ## How it works
 
 - **Part by part.** `dsp/Circuit.h` reads a netlist (parts and node names) and solves it with nodal analysis, trapezoidal capacitors and a Newton solver for diodes, transistors and op-amps. Stages load each other and pots interact as they do on the board.
 - **Cut only where it is exact.** `dsp/Board.h` splits a pedal at op-amp outputs, which nothing downstream can load (and once, in Spirit Distortion, at a linear network that both sides carry a copy of). Large circuits run several times faster that way.
-- **Checked against ngspice.** `test/validate_spice.py` runs every complete, uncut pedal in both simulators over 34 settings. The difference is typically -50 dB (0.3 %) or lower; the largest is -30 dB, on the edges of a fully clipped 3 kHz wave.
+- **Checked against ngspice.** `test/validate_spice.py` runs every complete, uncut pedal in both simulators over 43 settings. The difference is typically -50 dB (0.3 %) or lower; the largest is -30 dB, on the edges of a fully clipped 3 kHz wave.
 - **Low latency.** 0 samples reported. The 4x oversampling filters delay the signal by about 0.08 ms at 48 kHz.
 - **CPU.** Bat and Super Distortion are light. Spirit Distortion, the largest circuit, costs roughly two to three times as much. A bypassed pedal is not simulated at all.
 
@@ -36,6 +37,7 @@ The **[User Manual (PDF)](docs/DistortionMaster-User-Manual.pdf)** covers instal
 - Spirit Distortion: the schematic offers a toggle or a four-way rotary for clipping; this uses the rotary.
 - Uno Distortion: the op-amp is not named on the drawing. It is taken as the M5223AL.
 - Dungeon Master: the drawing does not name the op-amps or the input JFET. They follow a clone parts list: two 4558s, a 2N5457 and six 2N5088s. Its three EQ pots are audio taper as drawn, so flat is at about 8.5.
+- Shadow: an original circuit, not yet confirmed against a built pedal. Its two switches swap the socketed parts: Dark changes a 220 pF capacitor to 470 pF, Compress changes the LED to a 1N4148.
 
 ## Adding a pedal
 
