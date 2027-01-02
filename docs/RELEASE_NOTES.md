@@ -1,11 +1,10 @@
-**Distortion Master 1.1.0** adds a seventh pedal: **Shadow**, an original distortion.
+**Distortion Master 1.2.0** updates **Shadow** to match the finished pedal, which is now built and verified.
 
-- Two LM301 op-amp stages and a 2N5088 output buffer: thick, sustaining and mid-forward, with no mid scoop
-- Gain, Voice, Tone and Volume. Voice sets how hard the mids and highs hit the clipping
-- Dark switch: swaps a 220 pF capacitor for 470 pF, for a darker top end
-- Compress switch: swaps the red LED for a 1N4148, for harder, more even clipping
-- Uses less than half the CPU of Spirit Distortion
-- The other six pedals sound the same as before, and existing sessions keep their settings
+- Tone is now a 25K audio taper pot, which spreads the sweep over the whole knob
+- The Dark and Compress switches are gone. Shadow is now the stock circuit, with the 220 pF capacitor and the red LED
+- Shadow is level-matched again with the knobs at noon. The other six pedals are unchanged
+
+In sessions that use Shadow, the same Tone setting now sounds darker, so turn Tone up to taste. A session saved with Dark or Compress on will play the stock sound.
 
 Seven distortion pedals in one plugin, six classics and one original, each simulated from its schematic.
 

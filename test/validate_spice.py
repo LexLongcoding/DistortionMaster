@@ -8,7 +8,7 @@ CASES = [((.5, .5, .5, .5, .5, .5, 0, 0), .1, 220), ((1, .8, .7, .8, .2, .5, 0, 
          ((.1, .2, .9, .2, .8, .5, 1, 0), .5, 1000), ((1, 1, 1, 1, 1, .5, 0, 0), .02, 3000), ((.7, 0, .5, 0, 0, .5, 1, 0), 1.0, 82)]
 FS, T0 = 192000, .6; worst = -200
 EXTRA = {"Spirit Distortion": [((.6, .4, .7, .7, .5, p, 1, 1), .15, 196) for p in (0, .333, .667, 1)],      # every clipping position, octave and boost on
-         "Shadow": [((.8, .6, .7, .5, .5, .5, a, b), .1, 220) for a, b in ((0, 0), (1, 0), (0, 1), (1, 1))]}                      # every switch position
+         "Shadow": [((.8, t, .7, .5, .5, .5, 0, 0), .1, 220) for t in (.1, .6, .9)]}                      # across the Tone knob
 for k, name in enumerate(NAMES):
     for x, A, f in CASES + EXTRA.get(name, []):
         T = T0 + max(.02, 3 / f); args = [str(k), str(FS), str(A), str(f), str(T)] + [str(v) for v in x]
